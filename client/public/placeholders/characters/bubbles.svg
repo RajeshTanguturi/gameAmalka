@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+  <defs>
+    <radialGradient id="bgBu" cx="50%" cy="40%" r="60%">
+      <stop offset="0%" stop-color="#e0f2fe"/>
+      <stop offset="100%" stop-color="#0284c7"/>
+    </radialGradient>
+  </defs>
+  <rect width="240" height="240" rx="48" fill="url(#bgBu)"/>
+  <!-- Pigtails -->
+  <circle cx="64" cy="96" r="24" fill="#facc15"/>
+  <circle cx="176" cy="96" r="24" fill="#facc15"/>
+  <circle cx="84" cy="86" r="7" fill="#38bdf8"/>
+  <circle cx="156" cy="86" r="7" fill="#38bdf8"/>
+  <!-- Dress -->
+  <path d="M92 148 L148 148 L160 206 L80 206 Z" fill="#38bdf8"/>
+  <rect x="90" y="168" width="60" height="12" fill="#27130c"/>
+  <!-- Hair -->
+  <circle cx="120" cy="102" r="42" fill="#facc15"/>
+  <!-- Face -->
+  <circle cx="120" cy="108" r="37" fill="#ffe4d6"/>
+  <!-- Eyes -->
+  <circle cx="104" cy="106" r="10" fill="#fff"/>
+  <circle cx="136" cy="106" r="10" fill="#fff"/>
+  <circle cx="105" cy="106" r="6.5" fill="#0284c7"/>
+  <circle cx="135" cy="106" r="6.5" fill="#0284c7"/>
+  <circle cx="107" cy="103" r="2.5" fill="#fff"/>
+  <circle cx="137" cy="103" r="2.5" fill="#fff"/>
+  <path d="M111 124 Q120 132 129 124" stroke="#0c4a6e" stroke-width="3" stroke-linecap="round" fill="none"/>
+</svg>
