@@ -14,6 +14,16 @@ export class BootScene extends Phaser.Scene {
 
   preload() {
     const { character, assets } = this.bridge;
+    this.load.crossOrigin = 'anonymous';
+
+    const loadImageOrSvg = (key: string, url: string) => {
+      if (this.textures.exists(key)) return;
+      if (/\.svg(\?|$)/i.test(url)) {
+        this.load.svg(key, url, { width: 128, height: 128 });
+      } else {
+        this.load.image(key, url);
+      }
+    };
 
     // Load character sprite sheet or portrait if not already cached
     if (character.spriteSheetUrl) {
@@ -26,16 +36,14 @@ export class BootScene extends Phaser.Scene {
       }
     } else if (character.portraitUrl) {
       const key = `char-portrait-${character._id}`;
-      if (!this.textures.exists(key)) {
-        this.load.image(key, character.portraitUrl);
-      }
+      loadImageOrSvg(key, character.portraitUrl);
     }
 
     // Load any custom GameAssets registered by admin
     for (const asset of assets) {
       const texKey = `asset-${asset.assetKey}`;
-      if (!this.textures.exists(texKey) && asset.imageUrl) {
-        this.load.image(texKey, asset.imageUrl);
+      if (asset.imageUrl) {
+        loadImageOrSvg(texKey, asset.imageUrl);
       }
     }
   }
@@ -156,6 +164,20 @@ export class BootScene extends Phaser.Scene {
       g.fillStyle(0xec4899, 1);
       g.fillCircle(48, 12, 12);
       g.generateTexture('tex-finish', 96, 120);
+      g.destroy();
+    }
+
+    // 9. Fallback Character Token (in case an external image fails to load)
+    if (!this.textures.exists('tex-player-fallback')) {
+      const g = this.make.graphics({ x: 0, y: 0 });
+      g.fillStyle(0xf472b6, 1);
+      g.fillRoundedRect(4, 4, 56, 56, 18);
+      g.fillStyle(0xffe4d6, 1);
+      g.fillCircle(32, 30, 18);
+      g.fillStyle(0x3b2114, 1);
+      g.fillCircle(26, 28, 3);
+      g.fillCircle(38, 28, 3);
+      g.generateTexture('tex-player-fallback', 64, 64);
       g.destroy();
     }
   }

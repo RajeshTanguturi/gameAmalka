@@ -26,7 +26,7 @@ export function createPhaserGame(
     physics: {
       default: 'arcade',
       arcade: {
-        gravity: { x: 0, y: 1150 },
+        gravity: { x: 0, y: 1100 },
         debug: false,
       },
     },

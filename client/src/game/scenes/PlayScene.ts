@@ -6,6 +6,7 @@ export class PlayScene extends Phaser.Scene {
   private bridge!: GameBridge;
   private player!: Phaser.Physics.Arcade.Sprite;
   private platforms!: Phaser.Physics.Arcade.StaticGroup;
+  private oneWayPlatforms!: Phaser.Physics.Arcade.StaticGroup;
   private cocoaPods!: Phaser.Physics.Arcade.Group;
   private hazards!: Phaser.Physics.Arcade.StaticGroup;
   private sparkleEmitter!: Phaser.GameObjects.Particles.ParticleEmitter;
@@ -25,8 +26,11 @@ export class PlayScene extends Phaser.Scene {
   private levelCompleted = false;
   private startTimeMs = 0;
   private coyoteTimerMs = 0;
+  private jumpBufferMs = 0;
   private jumpWasPressed = false;
   private hasSpriteSheet = false;
+  private baseScaleX = 1;
+  private baseScaleY = 1;
 
   constructor() {
     super({ key: 'PlayScene' });
@@ -53,18 +57,27 @@ export class PlayScene extends Phaser.Scene {
 
     this.createBackdrop(level.worldWidth, level.worldHeight);
 
-    // Platforms
+    // Platforms (solid ground + one-way floating wafer/caramel platforms)
     this.platforms = this.physics.add.staticGroup();
+    this.oneWayPlatforms = this.physics.add.staticGroup();
     for (const plat of level.platforms) {
+      const isFloating = plat.kind === 'wafer' || plat.kind === 'caramel';
       const texKey =
         plat.kind === 'wafer'
           ? 'tex-wafer'
           : plat.kind === 'caramel'
           ? 'tex-caramel'
           : 'tex-ground';
-      const tile = this.platforms.create(plat.x, plat.y, texKey) as Phaser.Physics.Arcade.Sprite;
+      const group = isFloating ? this.oneWayPlatforms : this.platforms;
+      const tile = group.create(plat.x, plat.y, texKey) as Phaser.Physics.Arcade.Sprite;
       tile.setDisplaySize(plat.width, plat.height);
       tile.refreshBody();
+      if (isFloating && tile.body) {
+        const body = tile.body as Phaser.Physics.Arcade.StaticBody;
+        body.checkCollision.down = false;
+        body.checkCollision.left = false;
+        body.checkCollision.right = false;
+      }
     }
 
     // Hazards
@@ -130,17 +143,34 @@ export class PlayScene extends Phaser.Scene {
       character.spriteSheetUrl && this.textures.exists(sheetKey)
     );
 
-    const playerKey = this.hasSpriteSheet ? sheetKey : portraitKey;
+    const candidateKey = this.hasSpriteSheet ? sheetKey : portraitKey;
+    const tex = this.textures.exists(candidateKey)
+      ? this.textures.get(candidateKey)
+      : null;
+    const sourceImg = tex?.getSourceImage() as { width?: number } | undefined;
+    const playerKey =
+      tex && candidateKey !== '__MISSING' && (sourceImg?.width ?? 0) > 0
+        ? candidateKey
+        : 'tex-player-fallback';
+
+    if (playerKey === 'tex-player-fallback') {
+      this.hasSpriteSheet = false;
+    }
+
     this.player = this.physics.add.sprite(
       level.spawn.x,
       level.spawn.y,
       playerKey
     );
     this.player.setDisplaySize(54, 54);
-    this.player.setBounce(0.06);
+    this.baseScaleX = this.player.scaleX || 1;
+    this.baseScaleY = this.player.scaleY || 1;
+    const playerBody = this.player.body as Phaser.Physics.Arcade.Body;
+    playerBody.setSize(this.player.width * 0.7, this.player.height * 0.85, true);
+    this.player.setBounce(0.04);
     this.player.setCollideWorldBounds(true);
-    this.player.setDragX(900);
-    this.player.setMaxVelocity(320, 720);
+    this.player.setDragX(1100);
+    this.player.setMaxVelocity(360, 760);
 
     if (this.hasSpriteSheet) {
       this.setupSpriteAnimations(sheetKey);
@@ -148,6 +178,7 @@ export class PlayScene extends Phaser.Scene {
 
     // Collisions & Overlaps
     this.physics.add.collider(this.player, this.platforms);
+    this.physics.add.collider(this.player, this.oneWayPlatforms);
 
     this.physics.add.overlap(
       this.player,
@@ -224,7 +255,7 @@ export class PlayScene extends Phaser.Scene {
     const onGround = body.blocked.down;
 
     if (onGround) {
-      this.coyoteTimerMs = 110;
+      this.coyoteTimerMs = 140;
     } else {
       this.coyoteTimerMs = Math.max(0, this.coyoteTimerMs - delta);
     }
@@ -238,22 +269,29 @@ export class PlayScene extends Phaser.Scene {
 
     // Smooth momentum acceleration (Hill-Climb-inspired responsiveness)
     if (moveLeft && !moveRight) {
-      this.player.setAccelerationX(-1150);
+      this.player.setAccelerationX(-1500);
       this.player.setFlipX(true);
     } else if (moveRight && !moveLeft) {
-      this.player.setAccelerationX(1150);
+      this.player.setAccelerationX(1500);
       this.player.setFlipX(false);
     } else {
       this.player.setAccelerationX(0);
     }
 
-    // Jump with coyote time
+    // Jump with coyote time & jump buffer
     const jumpJustPressed = jumpDown && !this.jumpWasPressed;
     this.jumpWasPressed = jumpDown;
 
-    if (jumpJustPressed && this.coyoteTimerMs > 0) {
-      this.player.setVelocityY(-530);
+    if (jumpJustPressed) {
+      this.jumpBufferMs = 120;
+    } else {
+      this.jumpBufferMs = Math.max(0, this.jumpBufferMs - delta);
+    }
+
+    if (this.jumpBufferMs > 0 && this.coyoteTimerMs > 0) {
+      this.player.setVelocityY(-620);
       this.coyoteTimerMs = 0;
+      this.jumpBufferMs = 0;
       soundFx.playJump(this.bridge.isMuted());
     }
 
@@ -271,12 +309,9 @@ export class PlayScene extends Phaser.Scene {
       const speedRatio = body.velocity.x / 320;
       this.player.setRotation(speedRatio * 0.14);
       if (!onGround) {
-        this.player.setScale(
-          (54 / this.player.width) * 0.94,
-          (54 / this.player.height) * 1.08
-        );
+        this.player.setScale(this.baseScaleX * 0.94, this.baseScaleY * 1.08);
       } else {
-        this.player.setScale(54 / this.player.width, 54 / this.player.height);
+        this.player.setScale(this.baseScaleX, this.baseScaleY);
       }
     }
 
